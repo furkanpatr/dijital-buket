@@ -13,9 +13,9 @@ button{background:none;color:inherit;border:0;padding:0;cursor:pointer}
 button:focus-visible{outline:2px solid #ffc3d4}
 #gift{position:relative;width:min(100%,59vh,640px);aspect-ratio:5/6;cursor:zoom-in;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#flowers{transition:transform .65s cubic-bezier(.2,.8,.2,1)}
+#flowers,#roses3d{transition:transform .65s cubic-bezier(.2,.8,.2,1)}
 .close{cursor:zoom-out!important}
-.close #flowers{transform:scale(3.5)}
+.close #flowers,.close #roses3d{transform:scale(3.5)}
 #fly{inset:auto;left:68%;top:6%;width:22%;height:15%;transform:rotate(28deg);transition:opacity .2s}
 .close #fly{opacity:0}
 .stage{height:min(71.34vh,963px);width:100%;display:grid;place-items:center}
@@ -23,7 +23,7 @@ h1{font-size:clamp(31px,5vh,52px);font-weight:400;font-style:italic;letter-spaci
 p{font-size:clamp(16px,2.2vh,22px);color:#e1bdc7;margin:0 15px;line-height:1.5}
 #again{margin-top:15px;min-height:44px;font:13px system-ui;color:#c89fae;display:flex;align-items:center;gap:8px}
 #again span{font-size:21px}
-@media(prefers-reduced-motion:reduce){#flowers{transition:none}}
+@media(prefers-reduced-motion:reduce){#flowers,#roses3d{transition:none}}
 #gift:not(.rose){width:min(100%,40vh,540px);aspect-ratio:1080/1926}
 #tulip{transition:transform .55s ease}
 .close #tulip{transform:scale(4)}
@@ -34,8 +34,8 @@ nav{display:flex;gap:26px;align-items:baseline}
 </style>
 <main>
 <div class="stage"><button id="gift" aria-label="Kelimelerden oluşan bukete yakınlaş" aria-pressed="false">
-<canvas id="tulip" width="1080" height="1926"></canvas><canvas id="flowers" width="1600" height="1920"></canvas>
-<canvas id="fly" width="440" height="360"></canvas>
+<canvas id="tulip" width="1080" height="1926"></canvas><canvas id="flowers" hidden width="1600" height="1920"></canvas>
+<canvas id="fly" hidden width="440" height="360"></canvas>
 </button>
 </div><h1>Sevgilim,</h1>
 <p>Bu çiçekler hiç solmasın istedim.<br>Seni seviyorum. <span style="color:#fc8cae">♥</span></p>
@@ -43,8 +43,21 @@ nav{display:flex;gap:26px;align-items:baseline}
 <button id="swap">Gülleri gör</button></nav></main>
 <script>
 const gift=document.querySelector('#gift'),flowers=document.querySelector('#flowers'),fly=document.querySelector('#fly');
-const art=()=>Object.assign(document.createElement('canvas'),{width:1000,height:1200}).getContext('2d',{willReadFrequently:true});
-const c=art(),map=art(),out=flowers.getContext('2d'),wing=fly.getContext('2d');
+const art=(width=1000,height=1200)=>Object.assign(document.createElement('canvas'),{width,height}).getContext('2d',{willReadFrequently:true});
+const model=document.createElement('canvas');
+model.id='roses3d';model.hidden=true;
+model.width=Math.min(1080,Math.max(720,Math.round(innerWidth*devicePixelRatio)));
+model.height=Math.round(model.width*1.2);
+flowers.after(model);
+let renderRose=null,attempted=false;
+function prepareRose(){
+ if(attempted)return;
+ attempted=true;
+ try{renderRose=bouquet3D(model)}catch(e){console.warn(e)}
+ if(!renderRose)flatRose()
+}
+function flatRose(){
+const c=art(),map=art(),out=flowers.getContext('2d');
 let seed=47,kind=1;
 const rand=()=> (seed=seed*16807%2147483647)/2147483647;
 function paint(path,color,line=0){
@@ -141,6 +154,8 @@ for(let y=4;y<1200;y+=9)for(let x=2;x<1000;x+=5){
  out.globalAlpha=.39;out.fillRect(x-2,y-4,5,9);out.globalAlpha=1;
  out.fillText(word[(Math.floor(x/5)+y)%word.length],x-2,y+3);
 }
+}
+const wing=fly.getContext("2d");
 // Paint both wings once. Only the small canvas moves during playback.
 wing.scale(2,2);
 wing.translate(110,95);
@@ -151,13 +166,18 @@ for(const dir of [-1,1]){
  wing.fillStyle=g;wing.font='bold 10px monospace';
  for(let y=-90;y<65;y+=9)for(let x=4;x<107;x+=6){
  const d=Math.hypot((x-50)/55,(y+.65*x+6)/35),e=Math.hypot((x-36)/38,(y-28)/32);
- if(Math.min(d,e)<1)wing.fillText('kelebek'[(x+y+100)%7],x,y)
+ if(Math.min(d,e)<1){
+  wing.globalAlpha=.55;wing.fillRect(x,y-8,6,9);
+  wing.globalAlpha=1;wing.fillText('kelebek'[(x+y+100)%7],x,y)
+ }
  }
  wing.restore()
 }
-c.canvas.width=map.canvas.width=0;
+
 function showRoses(){
- flowers.animate([{opacity:0},{opacity:1}],{duration:550,easing:'ease-out'});
+ (renderRose?model:flowers).animate([{opacity:0},{opacity:1}],{duration:1050,delay:280,fill:"backwards",easing:'ease-out'});
+ if(!renderRose)flowers.animate([{scale:'1',translate:'0 0',offset:0.2},{scale:'2.1',translate:'0 23%',offset:.5},{scale:'1',translate:'0 0',offset:.94}],{duration:16000,iterations:Infinity,easing:'ease-in-out'});
+ fly.animate([{opacity:1,offset:0},{opacity:1,offset:.21},{opacity:0,offset:.31},{opacity:0,offset:.83},{opacity:1}],{duration:16000,iterations:Infinity});
  const flight=Array.from({length:121},(_,i)=>{
   const t=i/120,u=t*(2-t),a=2*Math.PI*u;
   const x=(-690*(1-u)+120*Math.sin(a*1.5))/2.2;
@@ -167,13 +187,222 @@ function showRoses(){
  fly.animate(flight,{duration:3100});
  fly.animate([{scale:'1 1'},{scale:'0.25 1'}],{duration:275,direction:'alternate',iterations:Infinity,easing:'ease-in-out'});
 }
+function bouquet3D(canvas){
+ const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:true,powerPreference:'low-power'});
+ if(!gl)return null;
+ const {sin,cos,pow,PI,abs,max,min}=Math,T=2*PI;
+ const vertices=[],indices=[];
+ const minus=(a,b)=>a.map((x,i)=>x-b[i]);
+ const unit=a=>{const n=Math.hypot(...a)||1;return a.map(x=>x/n)};
+ const cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x];
+ const blend=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*min(1,max(0,t)));
+ const tint=(a,s)=>a.map(x=>x*s);
+ let seed=13;
+ const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+ // Each surface stores positions, smooth normals, colour and a word index.
+ function surface(n,m,id,fn){
+  const base=vertices.length/10,grid=[];
+  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++)grid.push(fn(i/n,j/m));
+  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+   const k=j*(n+1)+i,[p,col]=grid[k],q=base+k;
+   const normal=unit(cross(minus(grid[k+(i<n?1:0)][0],grid[k-(i?1:0)][0]),minus(grid[k+(j<m?n+1:0)][0],grid[k-(j?n+1:0)][0])));
+   vertices.push(...p,...normal,...col.map(x=>x/255),id);
+   if(i<n&&j<m)indices.push(q,q+1,q+n+1,q+1,q+n+2,q+n+1)
+  }
+ }
+ function frame(o,d,size){
+  const z=unit(d),x=unit(cross([0,1,0],z)),y=cross(z,x);
+  return (a,b,c)=>o.map((v,i)=>v+size*(x[i]*a+y[i]*b+z[i]*c))
+ }
+ function bulb(o,r,col,id){
+  surface(10,7,id,(u,v)=>{
+   const a=u*T,b=(v-.5)*3.13;
+   return [[o[0]+r[0]*cos(a)*cos(b),o[1]+r[1]*sin(b),o[2]+r[2]*sin(a)*cos(b)],col]
+  })
+ }
+ // Spiralling petals curl back at their outer edges.
+ function rose(x,y,z,size,cream=false){
+  const f=frame([x,y,z],[x*.27,(y-1.3)*.55+.12,1],size),turn=rnd()*T;
+  const dark=cream?[117,48,34]:[95,4,28],mid=cream?[246,181,139]:[246,81,119],light=cream?[255,244,215]:[255,202,198];
+  bulb(f(0,0,-.18),[size*.75,size*.76,size*.45],dark,0);
+  for(let k=0;k<23;k++){
+   const t=k/22,r=.065+.95*t,angle=turn+k*2.4,phase=rnd()*T;
+   surface(13,7,0,(u,v)=>{
+    const w=2*u-1,a=angle+w*(1.46-.69*t)+.28*(1-v);
+    const edge=v**4,fold=sin(5*w+phase)*.035;
+    const rad=r*(.48+.54*v+.13*sin(v*PI)-.14*w*w+edge*(fold+.11*w));
+    const h=-.29+(.81-.21*t)*v+.13*sin(PI*v)-v*(.16*w*w+.035*sin(4*w+phase))-.13*t*edge;
+    let col=blend(dark,mid,v*.95+.14*t);
+    col=blend(col,light,.86*edge+.19*t);
+    return [f(rad*cos(a),rad*sin(a),h),tint(col,1-.24*w*w)]
+   })
+  }
+ }
+ function lily(x,y,z,s,turn){
+  const f=frame([x,y,z],[x*.29,(y-1.5)*.54,1],s);
+  for(let k=0;k<6;k++){
+   const a=turn+k*T/6,l=k%2?.9:1;
+   surface(12,18,1,(u,v)=>{
+    const w=u*2-1,b=a+.14*sin(v*PI+k),r=v*l;
+    const width=(.012+.269*pow(max(0,sin(v*PI)),.78))*(1-.12*(k%2));
+    const h=.42*sin(v*PI*.97)-.15*v+.085*w*w+.048*sin(6*v+k)*w+.045*(k%2);
+    const p=f(r*cos(b)-w*width*sin(b),r*sin(b)+w*width*cos(b),h);
+    let col=blend([161,8,68],[255,103,162],.26+abs(w)*.5+.24*sin(v*PI));
+    col=blend(col,[255,244,235],max(abs(w)**3,v**6,1-v*5,.55*(1-abs(w)*8)));
+    if(v>.23&&v<.68&&abs(w)<.73&&rnd()<.12)col=tint(col,.48);
+    return [p,col]
+   })
+  }
+  for(let k=0;k<7;k++){
+   const a=k*T/7,r=.19+rnd()*.14;
+   surface(4,6,1,(u,v)=>[f(r*v*v*cos(a)+.014*cos(T*u),r*v*v*sin(a)+.014*sin(T*u),.46*v),[252,223,147]]);
+   bulb(f(r*cos(a),r*sin(a),.46),[.063,.035,.04],[255,143,43],1)
+  }
+ }
+ bulb([0,1.29,-.38],[2.25,1.53,1.19],[34,78,43],2);
+ for(let k=0;k<37;k++){
+  const a=T*k/37,reach=.79+.28*rnd();
+  surface(6,10,2,(u,v)=>{
+   const w=u*2-1,r=.42+.59*v*reach,b=a+.18*w*sin(PI*v);
+   return [[2.5*r*cos(b),1.35+1.7*r*sin(b),-.56+.39*sin(v*PI)-.22*abs(w)],tint([71,140,80],.6+.4*v+.16*w)]
+  })
+ }
+ for(const row of [[-1.43,2.12,.63,.69],[-.51,2.57,.54,.67],[.58,2.54,.58,.68],[1.49,2.11,.6,.65],[-1.95,1.15,.39,.61],[1.93,1.13,.42,.6],[-1.04,1.18,.97,.7,true],[.12,1.35,1.05,.74],[1.16,1.43,.98,.62],[-.5,.34,.92,.6],[.6,.38,.91,.6,true]])rose(...row);
+ lily(-.57,2.06,1.43,1.04,.38);
+ lily(1.16,2.25,.97,.76,.85);
+ lily(-1.71,.83,1.11,.85,.11);
+ lily(1.86,.89,.97,.81,.65);
+ lily(.53,.7,1.59,.95,.1);
+ // Pleated paper, ivory edging, bow and tails.
+ for(let k=0;k<2;k++)surface(108,20,3,(u,v)=>{
+  const a=T*u,fold=.09*sin(9*a+2*k)+.05*sin(17*a);
+  const r=.34+(2.28+.12*k+fold)*v**1.28;
+  const top=.81-1.05*cos(a)+.17*sin(5*a+2*k)-.23*k;
+  const col=blend([135,53,77],[255,180,193],.48+fold*2+.2*v);
+  return [[r*sin(a),-2.18+v*(top+2.18),r*cos(a)*.71],v>.97?[255,221,208]:col]
+ });
+ surface(72,9,3,(u,v)=>{
+  const a=T*u,r=(.33+.46*v)*(1+.09*sin(12*a));
+  return [[r*sin(a),-2.14-1.04*v+.06*sin(7*a),r*cos(a)*.72],tint([237,144,163],.83+.19*sin(12*a))]
+ });
+ for(const sign of [-1,1]){
+  surface(6,24,4,(u,v)=>[[sign*(.91*sin(PI*v)+.04),-2.13+.23*sin(T*v)+.17*(u-.5),.46+.14*cos(T*v)+.07*sin(PI*u)],[255,229,206]]);
+  surface(6,17,4,(u,v)=>[[sign*(v*.7+.13*sin(5*v)+.22*(u-.5)),-2.15-v*(1.13-.15*u),.51+.19*v+.05*sin(v*8+u)],[255,214,190]])
+ }
+ bulb([0,-2.13,.62],[.205,.15,.13],[255,235,207],4);
+ function program(vs,fs){
+  const p=gl.createProgram();
+  for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+   const shader=gl.createShader(type);
+   gl.shaderSource(shader,'#version 300 es\nprecision highp float;\n'+src);
+   gl.compileShader(shader);
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+   gl.attachShader(p,shader);gl.deleteShader(shader)
+  }
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
+  return p
+ }
+ const scene=program(`
+ layout(location=0) in vec3 pos;
+ layout(location=1) in vec3 normal;
+ layout(location=2) in vec3 col;
+ layout(location=3) in float material;
+ uniform vec4 camera;
+ out vec3 color;
+ flat out float kind;
+ void main(){
+  float a=camera.x,b=camera.y;
+  mat3 rot=mat3(1.,0.,0.,0.,cos(b),sin(b),0.,-sin(b),cos(b))*mat3(cos(a),0.,-sin(a),0.,1.,0.,sin(a),0.,cos(a));
+  vec3 p=rot*pos;
+  vec3 n=normalize(rot*normal);
+  if(n.z<0.) n=-n;
+  vec3 light=normalize(vec3(-.5,.8,.68));
+  float shine=pow(max(0.,dot(n,normalize(light+vec3(0,0,1)))),18.);
+  color=col*(.63+.56*max(0.,dot(n,light))+.09*n.z)+vec3(.18,.14,.11)*shine;
+  kind=material;
+  float w=1.-p.z*.042;
+  gl_Position=vec4((p.xy-vec2(camera.w,1.46*(camera.z-1.)/1.26))*camera.z/vec2(3.18,3.816),-p.z*.12,w);
+ }`,`
+ in vec3 color;flat in float kind;out vec4 pixel;
+ void main(){pixel=vec4(color,(kind+1.)/6.);}`);
+ const text=program(`
+ out vec2 uv;
+ void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,0.,1.);}`,`
+ in vec2 uv;uniform sampler2D image;uniform sampler2D letters;uniform vec2 grid;out vec4 pixel;
+ void main(){
+  vec2 offset=(vec2(222.,160.)-grid)*.5;
+  vec2 p=uv*grid+offset;
+  vec4 cell=texture(image,(floor(p)+.5-offset)/grid);
+  if(cell.a<.05){pixel=vec4(0.);return;}
+  float id=floor(cell.a*6.+.5)-1.;
+  float len=id==0.?3.:(id==1.||id==2.?6.:(id==3.?5.:7.));
+  float x=mod(floor(p.x)+floor(p.y)*5.,len)+fract(p.x);
+  float mask=texture(letters,vec2(x/8.,(id+1.-fract(p.y))/5.)).a;
+  pixel=vec4(cell.rgb*(.62+.56*mask),1.);
+ }`);
+ const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+ function upload(target,data){
+  gl.bindBuffer(target,gl.createBuffer());gl.bufferData(target,data,gl.STATIC_DRAW)
+ }
+ upload(gl.ARRAY_BUFFER,new Float32Array(vertices));
+ upload(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(indices));
+ const count=indices.length;
+ vertices.length=indices.length=0;
+ for(let i=0;i<4;i++){
+  gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===3?1:3,gl.FLOAT,false,40,12*i)
+ }
+ gl.bindVertexArray(null);
+ const w=444,h=320;
+ function texture(slot){
+  gl.activeTexture(gl.TEXTURE0+slot);
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  return t
+ }
+ const atlas=document.createElement('canvas');atlas.width=128;atlas.height=140;
+ const pen=atlas.getContext('2d');pen.font='bold 25px monospace';pen.fillStyle='white';
+ ['gül','zambak','yaprak','kâğıt','kurdele'].forEach((s,j)=>[...s].forEach((ch,i)=>pen.fillText(ch,i*16,j*28+22,16)));
+ texture(1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+ const image=texture(0);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+ const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,image,0);
+ const depth=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,depth);
+ gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
+ gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+ if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('WebGL framebuffer');
+ const camera=gl.getUniformLocation(scene,'camera'),grid=gl.getUniformLocation(text,'grid');
+ gl.useProgram(text);gl.uniform1i(gl.getUniformLocation(text,'letters'),1);
+ const smooth=x=>{x=max(0,min(1,x));return x*x*(3-2*x)};
+ let prev=-1;
+ function render(ms,force=false){
+  if(!force&&ms-prev<30)return;
+  prev=ms;
+  const t=ms/1000%16,a=t*T/16;
+  const close=smooth((t-3.2)/4.2)*(1-smooth((t-10)/4.6));
+  const cols=222/(1+.7*close),rows=160/(1+.7*close);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,w,h);
+  gl.enable(gl.DEPTH_TEST);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(scene);gl.bindVertexArray(vao);
+  gl.uniform4f(camera,.37*sin(a),-.055+.12*sin(a+.3),1+1.26*close,.34*close*sin(a));
+  gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);
+  gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  gl.viewport(0,0,canvas.width,canvas.height);gl.disable(gl.DEPTH_TEST);
+  gl.useProgram(text);gl.uniform2f(grid,cols,rows);gl.drawArrays(gl.TRIANGLES,0,3)
+ }
+ return render
+}
 const tulip=document.querySelector('#tulip'),ctx=tulip.getContext('2d');
 const again=document.querySelector('#again'),swap=document.querySelector('#swap');
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let frames,start,last=-1,roses=false,paused=false,anim,elapsed=0;
 const words=['','lale','dal','yaprak','*','kâğıt','kurdele','sevgi'];
 const buffer=ctx.createImageData(1080,1926), pixels=new Uint32Array(buffer.data.buffer);
-const ink=art();ink.font='bold 9px monospace';ink.fillStyle='white';
+const ink=art(5,9);ink.font='bold 9px monospace';ink.fillStyle='white';
 const glyphs=words.map(word=>Array.from(word,ch=>{
  ink.clearRect(0,0,5,9);ink.fillText(ch,0,7,5);
  return ink.getImageData(0,0,5,9).data.filter((v,i)=>i%4===3).map(v=>102+v*.6)
@@ -198,27 +427,33 @@ function tick(now){
  elapsed=Math.max(0,now-start)
  let i=Math.floor(elapsed/50);if(i>=300)i=80+(i-80)%220;
 
- if(i!==last){draw(i);last=i}
+ if(roses){if(renderRose)renderRose(elapsed)}else if(i!==last){draw(i);last=i}
  if(!paused)anim=requestAnimationFrame(tick)
 }
 function zoom(on,x=.5,y=.4){
  gift.classList.toggle('close',on);
  gift.setAttribute('aria-pressed',on);
  gift.setAttribute('aria-label',on?'Buketin tamamını göster':'Kelimelerden oluşan bukete yakınlaş');
- (roses?flowers:tulip).style.transformOrigin=x*100+'% '+y*100+'%';
+ (roses?(renderRose?model:flowers):tulip).style.transformOrigin=x*100+'% '+y*100+'%';
+ if(roses){
+  fly.style.visibility=on?'hidden':'';
+  for(const el of [fly,flowers,model])for(const a of el.getAnimations())if(a.playState!=='finished'&&a.effect.getTiming().iterations===Infinity)on?a.pause():a.play();
+ }
  paused=on||still;
  cancelAnimationFrame(anim);
- if(!roses&&!paused){start=performance.now()-elapsed;anim=requestAnimationFrame(tick)}
+ if((!roses||renderRose)&&!paused){start=performance.now()-elapsed;anim=requestAnimationFrame(tick)}
 }
 function play(){
- for(const el of [fly,flowers])for(const motion of el.getAnimations())motion.cancel();
+ for(const el of [fly,flowers,model])for(const motion of el.getAnimations())motion.cancel();
  roses=location.hash==='#gul'||!frames;
  swap.textContent=roses?'Laleleri gör':'Gülleri gör';
  gift.classList.toggle('rose',roses);
- flowers.hidden=fly.hidden=!roses;tulip.hidden=roses;
+ if(roses)prepareRose();
+ flowers.hidden=!roses||!!renderRose;model.hidden=!roses||!renderRose;
+ fly.hidden=!roses;tulip.hidden=roses;
  elapsed=still?5500:0;last=-1;
  zoom(false);start=performance.now()-elapsed;
- if(roses){if(!still)showRoses()}else if(still)tick(performance.now());
+ if(roses){if(renderRose)renderRose(0,true);if(!still)showRoses()}else if(still)tick(performance.now());
 }
 gift.onclick=e=>{
  const box=gift.getBoundingClientRect();
@@ -235,6 +470,7 @@ async function init(){
  if(frames.length!==300*216*214)throw Error('Eksik kare');
  }catch(error){frames=null;swap.hidden=true;console.warn(error)}
  play();
+ if(!roses && 'requestIdleCallback' in window)requestIdleCallback(prepareRose);
 }
 init()
 </script>
