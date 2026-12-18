@@ -16,7 +16,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #flowers{transition:transform .65s cubic-bezier(.2,.8,.2,1)}
 .close{cursor:zoom-out!important}
 .close #flowers{transform:scale(3.5)}
+#fly{inset:auto;left:68%;top:6%;width:22%;height:15%;transform:rotate(28deg);transition:opacity .2s}
 .close #fly{opacity:0}
+.stage{height:min(71.34vh,963px);width:100%;display:grid;place-items:center}
 h1{font-size:clamp(31px,5vh,52px);font-weight:400;font-style:italic;letter-spacing:-.04em;margin:8px 0 10px}
 p{font-size:clamp(16px,2.2vh,22px);color:#e1bdc7;margin:0 15px;line-height:1.5}
 #again{margin-top:15px;min-height:44px;font:13px system-ui;color:#c89fae;display:flex;align-items:center;gap:8px}
@@ -31,11 +33,11 @@ nav{display:flex;gap:26px;align-items:baseline}
 @media(prefers-reduced-motion:reduce){#tulip{transition:none}}
 </style>
 <main>
-<button id="gift" aria-label="Kelimelerden oluşan bukete yakınlaş" aria-pressed="false">
-<canvas id="tulip" width="1080" height="1926"></canvas><canvas id="flowers" width="2400" height="2880"></canvas>
-<canvas id="fly" width="1200" height="1440"></canvas>
+<div class="stage"><button id="gift" aria-label="Kelimelerden oluşan bukete yakınlaş" aria-pressed="false">
+<canvas id="tulip" width="1080" height="1926"></canvas><canvas id="flowers" width="1600" height="1920"></canvas>
+<canvas id="fly" width="440" height="360"></canvas>
 </button>
-<h1>Sevgilim,</h1>
+</div><h1>Sevgilim,</h1>
 <p>Bu çiçekler hiç solmasın istedim.<br>Seni seviyorum. <span style="color:#fc8cae">♥</span></p>
 <nav><button id="again"><span aria-hidden="true">↻</span> Tekrar izle</button>
 <button id="swap">Gülleri gör</button></nav></main>
@@ -59,7 +61,7 @@ function grad(x,y,X,Y,...colors){
  colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g
 }
 function oval(x,y,w,h,color){let p=new Path2D();p.ellipse(x,y,w,h,0,0,7);paint(p,color)}
-const paper=(...v)=>grad(0,0,0,-320,...v);
+
 paint('M500 965 L63 395 L344 272 L450 156 L616 272 L909 332 L948 468Z',grad(60,360,910,500,'#ffe0de','#9f5369','#522639','#a35870','#ffd5dd'))
 kind=2;
 oval(500,451,351,228,'#173b32')
@@ -128,9 +130,10 @@ for(const flip of [-1,1]){
  c.restore()
 }
 oval(500,923,34,37,grad(466,0,534,0,'#c08272','#fff7d4','#e2bfa8'))
+
 const names=['','kâğıt','yaprak','gül','*','zambak','kurdele']
 const colors=c.getImageData(0,0,1000,1200).data,ids=map.getImageData(0,0,1000,1200).data;
-out.scale(2.4,2.4);out.font='bold 9px monospace';
+out.scale(1.6,1.6);out.font='bold 9px monospace';
 for(let y=4;y<1200;y+=9)for(let x=2;x<1000;x+=5){
  const k=(x+y*1000)*4,word=names[Math.round(ids[k]/25)];
  if(!word)continue;
@@ -138,24 +141,31 @@ for(let y=4;y<1200;y+=9)for(let x=2;x<1000;x+=5){
  out.globalAlpha=.39;out.fillRect(x-2,y-4,5,9);out.globalAlpha=1;
  out.fillText(word[(Math.floor(x/5)+y)%word.length],x-2,y+3);
 }
-wing.scale(1.2,1.2)
-function butterfly(t){
- wing.clearRect(0,0,1000,1200);
- const u=Math.min(t/3.8,1),a=u*Math.PI*2;
- wing.save();wing.translate(95+564*u+137*Math.sin(a*1.35),820-660*u-230*Math.sin(a*.5)+12*Math.sin(3*t));
- wing.rotate(.49+.38*Math.sin(a));
- for(const dir of [-1,1]){
- wing.save();wing.scale(dir*(.55+.42*Math.cos(12*t)),1);
+// Paint both wings once. Only the small canvas moves during playback.
+wing.scale(2,2);
+wing.translate(110,95);
+for(const dir of [-1,1]){
+ wing.save();wing.scale(dir,1);
  const g=wing.createRadialGradient(16,0,0,24,-26,81);
  ['#05205a','#128dff','#72eaff','#004cac','#10162b'].forEach((v,i)=>g.addColorStop(i/4,v));
- wing.fillStyle=g;wing.font='bold 10px monospace'
+ wing.fillStyle=g;wing.font='bold 10px monospace';
  for(let y=-90;y<65;y+=9)for(let x=4;x<107;x+=6){
  const d=Math.hypot((x-50)/55,(y+.65*x+6)/35),e=Math.hypot((x-36)/38,(y-28)/32);
  if(Math.min(d,e)<1)wing.fillText('kelebek'[(x+y+100)%7],x,y)
  }
  wing.restore()
- }
- wing.restore()
+}
+c.canvas.width=map.canvas.width=0;
+function showRoses(){
+ flowers.animate([{opacity:0},{opacity:1}],{duration:550,easing:'ease-out'});
+ const flight=Array.from({length:121},(_,i)=>{
+  const t=i/120,u=t*(2-t),a=2*Math.PI*u;
+  const x=(-690*(1-u)+120*Math.sin(a*1.5))/2.2;
+  const y=(620*(1-u)-200*Math.sin(a/2))/1.8;
+  return {transform:'translate('+x+'%,'+y+'%) rotate('+(28+22*Math.sin(a))+'deg)'};
+ });
+ fly.animate(flight,{duration:3100});
+ fly.animate([{scale:'1 1'},{scale:'0.25 1'}],{duration:275,direction:'alternate',iterations:Infinity,easing:'ease-in-out'});
 }
 const tulip=document.querySelector('#tulip'),ctx=tulip.getContext('2d');
 const again=document.querySelector('#again'),swap=document.querySelector('#swap');
@@ -187,8 +197,8 @@ function draw(i){
 function tick(now){
  elapsed=Math.max(0,now-start)
  let i=Math.floor(elapsed/50);if(i>=300)i=80+(i-80)%220;
- if(roses) butterfly(elapsed/1000);
- else if(i!==last){draw(i);last=i}
+
+ if(i!==last){draw(i);last=i}
  if(!paused)anim=requestAnimationFrame(tick)
 }
 function zoom(on,x=.5,y=.4){
@@ -198,17 +208,17 @@ function zoom(on,x=.5,y=.4){
  (roses?flowers:tulip).style.transformOrigin=x*100+'% '+y*100+'%';
  paused=on||still;
  cancelAnimationFrame(anim);
- if(!paused){start=performance.now()-elapsed;anim=requestAnimationFrame(tick)}
+ if(!roses&&!paused){start=performance.now()-elapsed;anim=requestAnimationFrame(tick)}
 }
 function play(){
+ for(const el of [fly,flowers])for(const motion of el.getAnimations())motion.cancel();
  roses=location.hash==='#gul'||!frames;
  swap.textContent=roses?'Laleleri gör':'Gülleri gör';
  gift.classList.toggle('rose',roses);
  flowers.hidden=fly.hidden=!roses;tulip.hidden=roses;
  elapsed=still?5500:0;last=-1;
  zoom(false);start=performance.now()-elapsed;
- if(still)tick(performance.now());
- else if(roses)flowers.animate([{clipPath:'inset(100% 0 0)'},{clipPath:'inset(0)'}],{duration:3300,easing:'ease-in-out'})
+ if(roses){if(!still)showRoses()}else if(still)tick(performance.now());
 }
 gift.onclick=e=>{
  const box=gift.getBoundingClientRect();
@@ -229,4 +239,3 @@ async function init(){
 init()
 </script>
 </html>
-
